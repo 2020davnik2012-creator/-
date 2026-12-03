@@ -1,0 +1,111 @@
+// ===== Отрисовка галереи и демо-оплата =====
+const Gallery = (() => {
+    function render() {
+        const grid = document.getElementById('contentGrid');
+        const info = document.getElementById('storageInfo');
+        grid.innerHTML = '';
+        info.textContent = APP.contentItems.length ? `📦 ${APP.contentItems.length} материалов` : '';
+
+        if (!APP.contentItems.length) {
+            grid.innerHTML = '<div class="empty-state">Пока нет материалов.</div>';
+            return;
+        }
+
+        APP.contentItems.forEach(item => {
+            const card = document.createElement('div');
+            card.className = 'card';
+            const mediaDiv = document.createElement('div');
+            mediaDiv.className = 'media-preview';
+
+            if (item.mediaData && item.type === 'image') {
+                const img = document.createElement('img');
+                img.src = item.mediaData;
+                img.alt = item.title;
+                img.onerror = () => { mediaDiv.innerHTML = '<div class="placeholder-icon">🖼️</div>'; };
+                mediaDiv.appendChild(img);
+            } else if (item.mediaData && item.type === 'video') {
+                const v = document.createElement('video');
+                v.src = item.mediaData;
+                v.muted = true;
+                v.preload = 'metadata';
+                v.playsInline = true;
+                mediaDiv.appendChild(v);
+            } else {
+                const p = document.createElement('div');
+                p.className = 'placeholder-icon';
+                p.textContent = item.type === 'image' ? '🖼️' : '🎬';
+                mediaDiv.appendChild(p);
+            }
+
+            if (!APP.isAdmin && !item.purchased) {
+                const ov = document.createElement('div');
+                ov.className = 'locked-overlay';
+                ov.innerHTML = `<span>🔒</span><span>Купить за ${item.price} ₽</span>`;
+                ov.onclick = (e) => { e.stopPropagation(); openPayment(item.id); };
+                mediaDiv.appendChild(ov);
+            }
+
+            if (APP.isAdmin) {
+                const del = document.createElement('button');
+                del.className = 'delete-btn';
+                del.innerHTML = '×';
+                del.title = 'Удалить';
+                del.onclick = (e) => {
+                    e.stopPropagation();
+                    if (confirm(`Удалить «${item.title}»?`)) deleteItem(item.id);
+                };
+                card.appendChild(del);
+            }
+
+            card.appendChild(mediaDiv);
+            const cd = document.createElement('div');
+            cd.className = 'card-content';
+            cd.innerHTML = `
+                <div class="card-title">${escapeHtml(item.title)}</div>
+                <div class="card-meta">
+                    <span>${item.type === 'image' ? '📸 Фото' : '🎥 Видео'}</span>
+                    <span class="price-badge">${item.price} ₽</span>
+                </div>`;
+            card.appendChild(cd);
+            grid.appendChild(card);
+        });
+    }
+
+    // --- Покупка ---
+    function openPayment(itemId) {
+        if (APP.isAdmin) return;
+        const item = APP.contentItems.find(i => i.id === itemId);
+        if (!item || item.purchased) return;
+        APP.pendingPurchaseId = itemId;
+        document.getElementById('paymentTitle').textContent = `Оплата: ${item.title} — ${item.price} ₽`;
+        document.getElementById('paymentStepSelect').classList.remove('hidden');
+        document.getElementById('paymentStepSbp').classList.add('hidden');
+        document.getElementById('paymentModal').classList.remove('hidden');
+    }
+
+    function closePayment() {
+        document.getElementById('paymentModal').classList.add('hidden');
+        APP.pendingPurchaseId = null;
+    }
+
+    function completePurchase(method) {
+        if (!APP.pendingPurchaseId) return;
+        const item = APP.contentItems.find(i => i.id === APP.pendingPurchaseId);
+        if (!item) return;
+        item.purchased = true;
+        APP.balance += item.price;
+        Storage.saveMetadata(APP.contentItems, APP.balance);
+        Auth.updateUIForRole();
+        render();
+        showNotification(`Покупка «${item.title}» через ${method} (демо). +${item.price} ₽ автору.`);
+        closePayment();
+    }
+
+    async function deleteItem(id) {
+        try {
+            await Storage.deleteFile(id);
+            APP.contentItems = APP.contentItems.filter(i => i.id !== id);
+            Storage.saveMetadata(APP.contentItems, APP.balance);
+            render();
+            showNotification('Удалено.', false);
+        } catch
