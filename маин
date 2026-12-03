@@ -1,0 +1,61 @@
+// ===== Точка входа =====
+(async function main() {
+    // 1. Инициализация обработчиков UI
+    Auth.init();
+    Gallery.init();
+    Upload.init();
+
+    // 2. Определение доступного хранилища
+    const storageType = await Storage.detect();
+
+    // 3. Индикация хранилища
+    const badge = document.getElementById('backendBadge');
+    const dbWarning = document.getElementById('dbWarning');
+
+    if (storageType) {
+        badge.classList.remove('hidden');
+        badge.textContent = 'Хранилище: ' + ({
+            idb: 'IndexedDB',
+            opfs: 'OPFS',
+            localstorage: 'localStorage'
+        }[storageType] || '?');
+    }
+
+    if (!storageType) {
+        dbWarning.classList.remove('hidden');
+        dbWarning.innerHTML = '⚠️ <b>Нет доступного хранилища.</b> IndexedDB, OPFS и localStorage заблокированы браузером.<br><br>' +
+            'Возможные причины:<br>' +
+            '• Приватный режим браузера.<br>' +
+            '• Страница открыта через <code>file://</code>.<br>' +
+            '• Настройка «Блокировать все cookies».<br>' +
+            '• Iframe без <code>allow-same-origin</code>.<br><br>' +
+            'Загрузка файлов невозможна.';
+        showNotification('Хранилище недоступно — загрузка выключена.', true);
+        Auth.updateUIForRole();
+        return;
+    }
+
+    if (storageType === 'localstorage') {
+        dbWarning.classList.remove('hidden');
+        dbWarning.innerHTML = '⚠️ IndexedDB и OPFS недоступны. Используется <b>localStorage</b> — только картинки до ~1.5 МБ. Видео загрузить не получится.';
+    }
+
+    // 4. Загрузка метаданных и файлов
+    const meta = Storage.loadMetadata();
+    APP.balance = Number(localStorage.getItem('exclusiv_balance')) || 0;
+
+    if (meta && meta.length) {
+        APP.contentItems = await Promise.all(meta.map(async (m) => {
+            const url = await Storage.getFileUrl(m.id);
+            return {
+                id: m.id, title: m.title, type: m.type, price: m.price,
+                mediaData: url, purchased: !!m.purchased,
+                mimeType: m.mimeType, createdAt: m.createdAt || 0
+            };
+        }));
+        APP.contentItems.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    }
+
+    // 5. Первая отрисовка
+    Auth.updateUIForRole();
+})();
