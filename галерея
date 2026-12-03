@@ -108,4 +108,26 @@ const Gallery = (() => {
             Storage.saveMetadata(APP.contentItems, APP.balance);
             render();
             showNotification('Удалено.', false);
-        } catch
+        } catch (e) {
+            showNotification('Ошибка удаления: ' + e.message, true);
+        }
+    }
+
+    function init() {
+        document.getElementById('payCardBtn').onclick = () => completePurchase('карта');
+        document.getElementById('paySbpBtn').onclick = () => {
+            document.getElementById('paymentStepSelect').classList.add('hidden');
+            document.getElementById('paymentStepSbp').classList.remove('hidden');
+        };
+        document.getElementById('backToSelectBtn').onclick = () => {
+            document.getElementById('paymentStepSbp').classList.add('hidden');
+            document.getElementById('paymentStepSelect').classList.remove('hidden');
+        };
+        document.getElementById('confirmSbpDemoBtn').onclick = () => completePurchase('СБП');
+        document.getElementById('paymentModal').onclick = (e) => {
+            if (e.target.id === 'paymentModal') closePayment();
+        };
+    }
+
+    return { init, render, deleteItem };
+})();
