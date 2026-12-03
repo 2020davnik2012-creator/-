@@ -1,0 +1,117 @@
+// ===== Загрузка и публикация файлов =====
+const Upload = (() => {
+    function handleFileSelect(file, type) {
+        if (!file) return;
+        const maxSize = type === 'image' ? CONFIG.MAX_IMAGE_SIZE : CONFIG.MAX_VIDEO_SIZE;
+        const limitLabel = type === 'image' ? '15 МБ' : '80 МБ';
+        if (file.size > maxSize) {
+            showNotification(`Файл слишком большой (${formatSize(file.size)}). Максимум ${limitLabel}.`, true);
+            resetInputs();
+            return;
+        }
+        if (Storage.getType() === 'localstorage' && type === 'video') {
+            showNotification('Видео нельзя загрузить: доступен только localStorage (маленькие картинки).', true);
+            resetInputs();
+            return;
+        }
+        if (Storage.getType() === 'localstorage' && file.size > CONFIG.LS_IMAGE_LIMIT) {
+            showNotification('Для localStorage файл слишком большой (макс ~1.5 МБ).', true);
+            resetInputs();
+            return;
+        }
+
+        APP.selectedFileMeta = { file, type, name: file.name, size: file.size };
+        const info = document.getElementById('fileInfo');
+        info.classList.remove('hidden');
+        info.textContent = `${type === 'image' ? '📷' : '🎥'} ${file.name} — ${formatSize(file.size)}`;
+
+        const thumb = document.getElementById('previewThumb');
+        if (type === 'image') {
+            const reader = new FileReader();
+            reader.onload = (e) => { thumb.src = e.target.result; thumb.classList.remove('hidden'); };
+            reader.readAsDataURL(file);
+        } else {
+            thumb.src = '';
+            thumb.classList.add('hidden');
+        }
+    }
+
+    function resetInputs() {
+        document.getElementById('imageUpload').value = '';
+        document.getElementById('videoUpload').value = '';
+    }
+
+    function resetFileSelection() {
+        APP.selectedFileMeta = null;
+        document.getElementById('previewThumb').src = '';
+        document.getElementById('previewThumb').classList.add('hidden');
+        document.getElementById('fileInfo').classList.add('hidden');
+        resetInputs();
+        document.getElementById('uploadProgress').classList.add('hidden');
+        document.getElementById('uploadProgressFill').style.width = '0%';
+    }
+
+    async function publish() {
+        if (!APP.isAdmin) return showNotification('Только админ.', true);
+        if (!Storage.getType()) return showNotification('Хранилище недоступно. Загрузка невозможна.', true);
+
+        const title = document.getElementById('contentTitle').value.trim();
+        if (!title) return showNotification('Введите название.', true);
+        if (!APP.selectedFileMeta) return showNotification('Выберите файл.', true);
+        const price = parseInt(document.getElementById('contentPrice').value, 10) || 0;
+
+        const btn = document.getElementById('publishBtn');
+        btn.disabled = true;
+        btn.textContent = 'Сохранение...';
+        document.getElementById('uploadProgress').classList.remove('hidden');
+        const fill = document.getElementById('uploadProgressFill');
+        fill.style.width = '20%';
+
+        try {
+            const id = 'id_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6);
+            const { file, type, size } = APP.selectedFileMeta;
+            const mimeType = file.type || (type === 'image' ? 'image/jpeg' : 'video/mp4');
+
+            await Storage.saveFile(id, file, mimeType);
+            fill.style.width = '80%';
+
+            const url = await Storage.getFileUrl(id);
+            fill.style.width = '100%';
+
+            APP.contentItems.unshift({
+                id, title, type, price,
+                mediaData: url,
+                purchased: false,
+                mimeType,
+                createdAt: Date.now()
+            });
+            Storage.saveMetadata(APP.contentItems, APP.balance);
+            Gallery.render();
+
+            document.getElementById('contentTitle').value = '';
+            document.getElementById('contentPrice').value = '199';
+            resetFileSelection();
+            showNotification(`«${title}» опубликован (${formatSize(size)})!`, false);
+        } catch (e) {
+            console.error(e);
+            showNotification('Ошибка сохранения: ' + e.message, true);
+        } finally {
+            btn.disabled = false;
+            btn.textContent = '➕ Опубликовать';
+        }
+    }
+
+    function init() {
+        document.getElementById('imageUpload').onchange = (e) => {
+            const f = e.target.files[0];
+            if (f) { document.getElementById('videoUpload').value = ''; handleFileSelect(f, 'image'); }
+        };
+        document.getElementById('videoUpload').onchange = (e) => {
+            const f = e.target.files[0];
+            if (f) { document.getElementById('imageUpload').value = ''; handleFileSelect(f, 'video'); }
+        };
+        document.getElementById('publishBtn').onclick = publish;
+    }
+
+    return { init };
+})();
