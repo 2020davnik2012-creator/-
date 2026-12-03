@@ -1,0 +1,49 @@
+// Настройки приложения
+const CONFIG = {
+    ADMIN_EMAIL: '2020davnik2012@gmail.com',
+    ADMIN_PASSWORD: 'BaraninaW',
+    DB_NAME: 'exclusiv_db',
+    DB_VERSION: 1,
+    STORE_NAME: 'media',
+    MAX_IMAGE_SIZE: 15 * 1024 * 1024, // 15 МБ
+    MAX_VIDEO_SIZE: 80 * 1024 * 1024, // 80 МБ
+    LS_IMAGE_LIMIT: 1.5 * 1024 * 1024 // 1.5 МБ для localStorage
+};
+
+// Глобальное состояние приложения
+const APP = {
+    isAdmin: false,
+    contentItems: [],
+    balance: 0,
+    pendingPurchaseId: null,
+    selectedFileMeta: null
+};
+
+// Утилита: размер в читаемом виде
+function formatSize(bytes) {
+    if (bytes < 1024) return bytes + ' Б';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' КБ';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' МБ';
+}
+
+// Утилита: уведомления
+function showNotification(msg, isError = false) {
+    const c = document.getElementById('notificationContainer');
+    const n = document.createElement('div');
+    n.className = 'notification';
+    n.style.borderLeftColor = isError ? '#ff5e5e' : '#ff7e5f';
+    n.textContent = msg;
+    c.appendChild(n);
+    setTimeout(() => {
+        n.style.opacity = '0';
+        n.style.transition = 'opacity 0.3s';
+        setTimeout(() => n.remove(), 350);
+    }, 4500);
+}
+
+// Утилита: экранирование HTML
+function escapeHtml(t) {
+    const d = document.createElement('div');
+    d.textContent = t;
+    return d.innerHTML;
+}
