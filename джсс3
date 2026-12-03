@@ -1,0 +1,74 @@
+// ===== Вход/выход администратора =====
+const Auth = (() => {
+    function updateUIForRole() {
+        const loginBtn = document.getElementById('loginBtn');
+        const logoutBtn = document.getElementById('logoutBtn');
+        const adminPanel = document.getElementById('adminPanel');
+        const userEmail = document.getElementById('userEmail');
+        const balanceDisplay = document.getElementById('balanceDisplay');
+
+        if (APP.isAdmin) {
+            loginBtn.classList.add('hidden');
+            logoutBtn.classList.remove('hidden');
+            adminPanel.classList.remove('hidden');
+            userEmail.textContent = CONFIG.ADMIN_EMAIL;
+            userEmail.classList.remove('hidden');
+            balanceDisplay.textContent = APP.balance + ' ₽';
+            balanceDisplay.classList.remove('hidden');
+            document.getElementById('publishBtn').disabled = !Storage.getType();
+        } else {
+            loginBtn.classList.remove('hidden');
+            logoutBtn.classList.add('hidden');
+            adminPanel.classList.add('hidden');
+            userEmail.classList.add('hidden');
+            balanceDisplay.classList.add('hidden');
+        }
+        Gallery.render();
+    }
+
+    function login(email, pass) {
+        if (email === CONFIG.ADMIN_EMAIL && pass === CONFIG.ADMIN_PASSWORD) {
+            APP.isAdmin = true;
+            document.getElementById('loginModal').classList.add('hidden');
+            document.getElementById('loginError').classList.add('hidden');
+            document.getElementById('loginPassword').value = '';
+            updateUIForRole();
+            showNotification('Добро пожаловать, админ!', false);
+            return true;
+        }
+        document.getElementById('loginError').textContent = 'Неверные данные.';
+        document.getElementById('loginError').classList.remove('hidden');
+        return false;
+    }
+
+    function logout() {
+        APP.isAdmin = false;
+        updateUIForRole();
+        showNotification('Вы вышли.', false);
+    }
+
+    function init() {
+        document.getElementById('loginBtn').onclick = () => {
+            document.getElementById('loginEmail').value = CONFIG.ADMIN_EMAIL;
+            document.getElementById('loginPassword').value = '';
+            document.getElementById('loginError').classList.add('hidden');
+            document.getElementById('loginModal').classList.remove('hidden');
+        };
+        document.getElementById('cancelLogin').onclick = () =>
+            document.getElementById('loginModal').classList.add('hidden');
+        document.getElementById('submitLogin').onclick = () =>
+            login(
+                document.getElementById('loginEmail').value.trim(),
+                document.getElementById('loginPassword').value
+            );
+        document.getElementById('loginPassword').onkeypress = (e) => {
+            if (e.key === 'Enter') document.getElementById('submitLogin').click();
+        };
+        document.getElementById('loginModal').onclick = (e) => {
+            if (e.target.id === 'loginModal') e.target.classList.add('hidden');
+        };
+        document.getElementById('logoutBtn').onclick = logout;
+    }
+
+    return { init, updateUIForRole, login, logout };
+})();
